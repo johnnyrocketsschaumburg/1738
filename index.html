@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D #hamsterwheel</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+    }
+
+    canvas {
+      display: block;
+    }
+  </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.178.0/build/three.module.js";
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000000);
+
+const camera = new THREE.PerspectiveCamera(
+  45,
+  window.innerWidth / window.innerHeight,
+  0.1,
+  100
+);
+
+camera.position.set(0, 1.5, 8);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// --------------------------------------------------
+// Wheel
+// --------------------------------------------------
+
+const wheel = new THREE.Group();
+scene.add(wheel);
+
+// Main wheel dimensions
+const radius = 2.7;
+const tubeRadius = 0.055;
+const segments = 48;
+
+// White wireframe material
+const white = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  wireframe: true
+});
+
+// Outer circular frame
+const outerGeometry = new THREE.TorusGeometry(
+  radius,
+  tubeRadius,
+  8,
+  segments
+);
+
+const outerRing = new THREE.Mesh(
+  outerGeometry,
+  white
+);
+
+wheel.add(outerRing);
+
+// Inner circular frame
+const innerGeometry = new THREE.TorusGeometry(
+  radius * 0.82,
+  tubeRadius,
+  8,
+  segments
+);
+
+const innerRing = new THREE.Mesh(
+  innerGeometry,
+  white
+);
+
+wheel.add(innerRing);
+
+// --------------------------------------------------
+// Spokes
+// --------------------------------------------------
+
+for (let i = 0; i < 24; i++) {
+  const angle = (i / 24) * Math.PI * 2;
+
+  const x = Math.cos(angle) * radius;
+  const y = Math.sin(angle) * radius;
+
+  const points = [
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(x, y, 0)
+  ];
+
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+
+  const line = new THREE.Line(
+    geometry,
+    new THREE.LineBasicMaterial({
+      color: 0xffffff
+    })
+  );
+
+  wheel.add(line);
+}
+
+// --------------------------------------------------
+// #hamsterwheel text
+// --------------------------------------------------
+
+function createTextTexture(text) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 128;
+
+  const ctx = canvas.getContext("2d");
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.font = "bold 58px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = "#ffffff";
+
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+
+  return texture;
+}
+
+const textTexture = createTextTexture("#hamsterwheel");
+
+const textMaterial = new THREE.MeshBasicMaterial({
+  map: textTexture,
+  transparent: true,
+  side: THREE.DoubleSide
+});
+
+// Put text labels around the wheel
+for (let i = 0; i < 24; i++) {
+  const angle = (i / 24) * Math.PI * 2;
+
+  const label = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.95, 0.24),
+    textMaterial
+  );
+
+  const r = radius * 0.91;
+
+  label.position.set(
+    Math.cos(angle) * r,
+    Math.sin(angle) * r,
+    0.08
+  );
+
+  // Rotate the text so it follows the wheel
+  label.rotation.z = angle;
+
+  wheel.add(label);
+}
+
+// --------------------------------------------------
+// Axle
+// --------------------------------------------------
+
+const axleGeometry = new THREE.CylinderGeometry(
+  0.16,
+  0.16,
+  1.2,
+  16
+);
+
+const axle = new THREE.Mesh(
+  axleGeometry,
+  new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    wireframe: true
+  })
+);
+
+axle.rotation.z = Math.PI / 2;
+wheel.add(axle);
+
+// --------------------------------------------------
+// Floor / perspective grid
+// --------------------------------------------------
+
+const grid = new THREE.GridHelper(
+  12,
+  30,
+  0xffffff,
+  0x222222
+);
+
+grid.position.y = -3.0;
+grid.rotation.x = 0;
+scene.add(grid);
+
+// --------------------------------------------------
+// Animation
+// --------------------------------------------------
+
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+
+  const elapsed = clock.getElapsedTime();
+
+  // Spin the hamster wheel
+  wheel.rotation.z = elapsed * 1.3;
+
+  // Slight camera movement for a 3D presentation
+  camera.position.x = Math.sin(elapsed * 0.25) * 0.8;
+  camera.position.y = 1.4 + Math.sin(elapsed * 0.35) * 0.15;
+
+  camera.lookAt(0, 0, 0);
+
+  renderer.render(scene, camera);
+}
+
+animate();
+
+// --------------------------------------------------
+// Resize
+// --------------------------------------------------
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+
+  renderer.setSize(
+    window.innerWidth,
+    window.innerHeight
+  );
+});
+</script>
+</body>
+</html>
